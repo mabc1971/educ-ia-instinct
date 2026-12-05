@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Educ-IA Instinct</title>
+<style>
+:root{--g:#0f766e;--g2:#ccfbf1;--ink:#17212b;--mut:#5b6b79;--bg:#f4f7f8;--line:#dde5ea;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
+header{background:var(--g);color:#fff;padding:12px 14px}header h1{margin:0;font-size:20px}header p{margin:0;font-size:12px;opacity:.9}
+.pk{display:flex;gap:6px;margin-top:8px;overflow-x:auto}.pk button{flex:1;min-width:84px;border:0;border-radius:9px;padding:6px;background:rgba(255,255,255,.18);color:#fff;font-size:12px}.pk button.on{background:#fff;color:var(--g);font-weight:700}
+nav{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+nav button{border:0;background:none;padding:11px 12px;font-size:13px;white-space:nowrap;color:var(--mut);border-bottom:3px solid transparent}nav button.on{color:var(--g);border-color:var(--g);font-weight:700}nav button.lk{opacity:.4}
+main{max-width:920px;margin:0 auto;padding:12px}.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+h2{font-size:17px;margin:2px 0 8px}h3{font-size:14px;margin:0 0 4px}.mut{color:var(--mut);font-size:12px}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:14px;margin:3px 0;font-family:inherit}
+label{font-size:12px;color:var(--mut);display:block;margin-top:4px}
+.btn{border:0;background:var(--g);color:#fff;border-radius:8px;padding:8px 12px;font-size:13px;margin:2px}.btn.o{background:#fff;color:var(--g);border:1px solid var(--g)}.btn.r{background:#b91c1c}.btn.w{background:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mut);font-size:11px}
+.wrap{overflow-x:auto}.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--g2);color:var(--g);font-weight:600}.tag.b{background:#fee2e2;color:#b91c1c}.tag.y{background:#fef3c7;color:var(--warn)}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px}.kpi{font-size:26px;font-weight:700;color:var(--g)}
+.chat{display:flex;flex-direction:column;gap:6px;margin:8px 0}.b{max-width:90%;padding:8px 11px;border-radius:13px;font-size:14px;white-space:pre-wrap}.u{align-self:flex-end;background:var(--g);color:#fff}.a{background:#eef2f4}
+.notice{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:8px;font-size:12px;margin-bottom:10px}
+</style></head><body>
+<header><h1>Educ-IA Instinct</h1><p>Toda tu escuela con Inteligencia Artificial · Gratis, y es tu puerta de entrada a Cerebro</p><div class="pk" id="pk"></div></header>
+<nav id="nav"></nav><main id="main"></main>
+<script>
+const KEY='educia_v1';
+const PK=[['Esencial','Aula'],['IAvanza','Campus'],['Integral','Comunidad'],['Piloto IA','Mente']];
+let S;
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+ if(!S||!S.db){S={pkg:0,db:{alumnos:[],asistencia:[],calificaciones:[],colegiaturas:[],comunicados:[],admisiones:[],familias:[],extra:[],accesos:[],personal:[],bienestar:[],horarios:[],tareas:[],custom:[]},seq:1,chat:[],tutor:[]}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+const uid=()=>S.seq++;const $=i=>document.getElementById(i);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const money=n=>'$'+Number(n||0).toLocaleString('es-MX');
+const alumno=id=>{const a=S.db.alumnos.find(x=>x.id==id);return a?a.nombre:'(borrado)'};
+const GR=()=>[...new Set(S.db.alumnos.map(a=>a.grupo))];
+// Collections for generic CRUD
+const C={
+ alumnos:{l:'Alumnos',pkg:0,f:[['nombre','Nombre'],['grupo','Grupo (ej. 3°B Primaria)'],['tutor','Padre/tutor'],['tel','WhatsApp del tutor'],['expediente','Expediente / notas','area']],cols:['nombre','grupo','tutor','tel']},
+ calificaciones:{l:'Calificaciones',pkg:0,f:[['alumno','Alumno','ref'],['materia','Materia'],['nota','Calificación (0-10)','num']],cols:['alumno','materia','nota']},
+ colegiaturas:{l:'Colegiaturas',pkg:0,f:[['alumno','Alumno','ref'],['concepto','Concepto (ej. Dic 2026)'],['monto','Monto','num'],['pagado','Pagado','num']],cols:['alumno','concepto','monto','pagado','saldo']},
+ comunicados:{l:'Comunicados',pkg:0,f:[['grupo','Para grupo (vacío = todos)'],['asunto','Asunto'],['texto','Mensaje','area']],cols:['fecha','grupo','asunto']},
+ admisiones:{l:'Admisiones',pkg:0,f:[['aspirante','Aspirante'],['grado','Grado'],['docs','Documentos','sel',['Faltan','Completos','Revisados']],['etapa','Etapa','sel',['Solicitud','Examen','Entrevista','Contrato','Inscrito']]],cols:['aspirante','grado','docs','etapa']},
+ familias:{l:'Crecimiento',pkg:1,f:[['familia','Familia interesada'],['tel','WhatsApp'],['estado','Estado','sel',['Visitó','Contactada','Cita','Inscrita','Perdida']],['desc','Descuento pedido (%)','num'],['auth','Autorizado','sel',['No','Sí']]],cols:['familia','estado','desc','auth']},
+ extra:{l:'Extraescolares',pkg:1,f:[['taller','Taller / deporte'],['alumno','Alumno','ref'],['costo','Costo','num'],['pagado','Pagado','sel',['No','Sí']]],cols:['taller','alumno','costo','pagado']},
+ accesos:{l:'Accesos',pkg:1,f:[['alumno','Alumno','ref'],['tipo','Movimiento','sel',['Entrada','Salida']],['hora','Hora (auto si vacío)']],cols:['fecha','alumno','tipo','hora']},
+ personal:{l:'Personal',pkg:2,f:[['nombre','Nombre'],['puesto','Puesto'],['tel','WhatsApp'],['evidencia','Evidencia / notas','area']],cols:['nombre','puesto','tel']},
+ bienestar:{l:'Bienestar',pkg:2,f:[['alumno','Alumno','ref'],['nivel','Nivel','sel',['Informativo','Atención','Prioritario']],['nota','Nota de convivencia (sin diagnósticos)','area']],cols:['fecha','alumno','nivel','nota']},
+ horarios:{l:'Horarios',pkg:2,f:[['grupo','Grupo'],['dia','Día','sel',['Lunes','Martes','Miércoles','Jueves','Viernes']],['hora','Hora (ej. 08:00)'],['materia','Materia'],['maestro','Maestro (nombre de Personal)'],['salon','Salón']],cols:['grupo','dia','hora','materia','maestro','salon']},
+ custom:{l:'Apps a la medida',pkg:3,f:[['app','Nombre de la lista (ej. Préstamo de tablets)'],['dato1','Dato 1'],['dato2','Dato 2'],['dato3','Dato 3']],cols:['app','dato1','dato2','dato3']}
+};
+const NAV=[['inicio','Inicio',0],['alumnos','Alumnos',0],['asistencia','Asistencia',0],['calificaciones','Calificaciones',0],['colegiaturas','Colegiaturas',0],['comunicados','Comunicados',0],['admisiones','Admisiones',0],
+['familias','Crecimiento',1],['extra','Extraescolares',1],['accesos','Accesos',1],
+['personal','Personal',2],['bienestar','Bienestar',2],['horarios','Horarios',2],['tutor','Tutor IA',2],
+['consejo','Consejo de datos',3],['agentes','Agentes',3],['custom','Apps a la medida',3],['equipo','Equipo de desarrollo',3],['cerebro','Sube a Cerebro',0],['ajustes','Ajustes',0]];
+const MOD2CER={familias:'Crecimiento (Grow)',extra:'Extraescolares',accesos:'Accesos con QR',personal:'Pulse (personal y RH)',bienestar:'Sense (socioemocional)',horarios:'Horarios con IA',tutor:'Prisma (un tutor por alumno)',consejo:'Oráculo (consejo del director)',agentes:'Cerebro Team',custom:'Cerebro Apps',equipo:'Studio'};
+let view='inicio',editing=null;
+function render(){
+ $('pk').innerHTML=PK.map((p,i)=>`<button class="${i==S.pkg?'on':''}" onclick="setPkg(${i})">${p[0]}<br><small>${p[1]}</small></button>`).join('');
+ $('nav').innerHTML=NAV.map(n=>`<button class="${n[0]==view?'on':''} ${n[2]>S.pkg?'lk':''}" onclick="go('${n[0]}')">${n[1]}${n[2]>S.pkg?' 🔒':''}</button>`).join('');
+ const n=NAV.find(x=>x[0]==view);let h='';
+ if(n[2]>S.pkg)h=`<div class="card"><h2>${n[1]}</h2><p>Este módulo es del paquete <b>${PK[n[2]][0]}</b>. Tu paquete activo es <b>${PK[S.pkg][0]}</b>.</p>${MOD2CER[n[0]]?`<p class="mut">En Cerebro, la plataforma completa de Educare, este módulo es <b>${MOD2CER[n[0]]}</b> y trabaja con datos reales de todo el colegio: en la nube, con WhatsApp y app para las familias.</p>`:''}<button class="btn" onclick="setPkg(${n[2]})">Probar ${PK[n[2]][0]} en Educ-IA</button> <button class="btn o" onclick="go('cerebro')">Sube de nivel con Cerebro</button></div>`;
+ else h=(V[view]||generic)(view);
+ $('main').innerHTML=h;}
+function setPkg(i){S.pkg=i;save();render()}
+function go(v){view=v;editing=null;render();scrollTo(0,0)}
+const V={};
+V.inicio=()=>{const d=S.db;const morosos=d.colegiaturas.filter(c=>c.monto>c.pagado).length;
+ return `<div class="card"><h2>Hola, Dirección</h2><div class="row2"><div><div class="kpi">${d.alumnos.length}</div><div class="mut">alumnos</div></div><div><div class="kpi">${morosos}</div><div class="mut">colegiaturas con saldo</div></div>${S.pkg>=1?`<div><div class="kpi">${d.familias.filter(f=>!['Inscrita','Perdida'].includes(f.estado)).length}</div><div class="mut">familias en seguimiento</div></div>`:''}${S.pkg>=2?`<div><div class="kpi">${d.bienestar.length}</div><div class="mut">notas de bienestar</div></div>`:''}</div></div>
+ <div class="card" style="border-color:var(--g)"><h3>Sube de nivel con Cerebro</h3><p class="mut">Educ-IA es gratis y es la puerta de entrada: todo lo que ves aquí corre solo en este dispositivo. Cuando el colegio quiera la plataforma completa (cobranza automática por WhatsApp, app para las familias, datos en la nube con seguridad, migración en unas 2 semanas y un responsable humano asignado), el siguiente paso es <b>Cerebro</b> de Educare.</p><button class="btn o" onclick="go('cerebro')">Ver los paquetes Cerebro</button></div>
+<div class="card"><h3>Paquete ${PK[S.pkg][0]} (${PK[S.pkg][1]})</h3><p class="mut">Los datos se guardan solo en este dispositivo y navegador. Sin internet y sin servidor.</p>
+ ${d.alumnos.length?'':'<button class="btn" onclick="demo()">Cargar datos de ejemplo</button>'}</div>`};
+V.asistencia=()=>{const g=GR();const sel=window._g&&g.includes(window._g)?window._g:g[0];const f=window._f||today();
+ if(!g.length)return '<div class="card">Primero da de alta alumnos.</div>';
+ const al=S.db.alumnos.filter(a=>a.grupo==sel);
+ const st=a=>{const r=S.db.asistencia.find(x=>x.alumno==a.id&&x.fecha==f);return r?r.estado:''};
+ return `<div class="card"><h2>Asistencia</h2><div class="row2"><div><label>Grupo</label><select onchange="window._g=this.value;render()">${g.map(x=>`<option ${x==sel?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label>Fecha</label><input type="date" value="${f}" onchange="window._f=this.value;render()"></div></div>
+ <table>${al.map(a=>`<tr><td>${esc(a.nombre)}</td><td>${['Presente','Falta','Retardo'].map(e=>`<button class="btn ${st(a)==e?'':'o'}" onclick="mark(${a.id},'${f}','${e}')">${e}</button>`).join('')}</td></tr>`).join('')}</table></div>`};
+function mark(id,f,e){const A=S.db.asistencia;let r=A.find(x=>x.alumno==id&&x.fecha==f);if(r)r.estado=e;else A.push({id:uid(),alumno:id,fecha:f,estado:e});save();render()}
+function faltas(id){return S.db.asistencia.filter(x=>x.alumno==id&&x.estado=='Falta').length}
+function cell(c,k,r){let v=r[k];if(k=='alumno')return esc(alumno(v));if(k=='saldo')return money(r.monto-r.pagado);if(k=='monto'||k=='pagado'&&c==C.colegiaturas)return money(v);
+ if(k=='auth')return `<span class="tag ${v=='Sí'?'':'y'}">${esc(v)}</span>`;if(k=='desc')return esc(v)+'%';return esc(v)}
+function generic(k){const c=C[k];const rows=S.db[k];
+ let form='';if(editing&&editing.k==k){const r=editing.r;form=`<div class="card"><h3>${r.id?'Editar':'Nuevo'}: ${c.l}</h3>${c.f.map(f=>{const[n,l,t,o]=f;const v=r[n]==null?'':r[n];
+ if(t=='ref')return `<label>${l}</label><select id="f_${n}"><option value="">-- elegir --</option>${S.db.alumnos.map(a=>`<option value="${a.id}" ${a.id==v?'selected':''}>${esc(a.nombre)} (${esc(a.grupo)})</option>`).join('')}</select>`;
+ if(t=='sel')return `<label>${l}</label><select id="f_${n}">${o.map(x=>`<option ${x==v?'selected':''}>${x}</option>`).join('')}</select>`;
+ if(t=='area')return `<label>${l}</label><textarea id="f_${n}" rows="3">${esc(v)}</textarea>`;
+ return `<label>${l}</label><input id="f_${n}" type="${t=='num'?'number':'text'}" value="${esc(v)}">`}).join('')}
+ <div id="err" class="mut" style="color:#b91c1c"></div><button class="btn" onclick="saveRec('${k}')">Guardar</button><button class="btn o" onclick="editing=null;render()">Cancelar</button></div>`}
+ const extra=k=='familias'?'followBtn':'';
+ return `<div class="card"><h2>${c.l} <span class="tag">${rows.length}</span></h2><button class="btn" onclick="newRec('${k}')">+ Nuevo</button>
+ ${k=='familias'?'<p class="mut">Descuento mayor a 10% requiere autorización de Dirección antes del mensaje.</p>':''}</div>${form}
+ <div class="card wrap"><table><tr>${c.cols.map(x=>`<th>${x}</th>`).join('')}<th></th></tr>${rows.map(r=>`<tr>${c.cols.map(x=>`<td>${cell(c,x,r)}</td>`).join('')}<td style="white-space:nowrap">${k=='familias'?`<button class="btn o" onclick="follow(${r.id})">Seguimiento</button>`:''}${k=='alumnos'?`<button class="btn o" onclick="ficha(${r.id})">Ficha</button>`:''}<button class="btn o" onclick="editRec('${k}',${r.id})">Editar</button><button class="btn r" onclick="delRec('${k}',${r.id},this)">Borrar</button></td></tr>`).join('')||'<tr><td>Sin registros</td></tr>'}</table></div><div id="out"></div>`}
+function newRec(k){editing={k,r:{}};render()}
+function editRec(k,id){editing={k,r:{...S.db[k].find(x=>x.id==id)}};render()}
+function delRec(k,id,b){if(b.dataset.s!='1'){b.dataset.s='1';b.textContent='¿Seguro?';return}S.db[k]=S.db[k].filter(x=>x.id!=id);save();render()}
+function saveRec(k){const c=C[k];const r={...editing.r};c.f.forEach(([n,l,t])=>{let v=$('f_'+n).value;if(t=='num')v=Number(v||0);if(t=='ref')v=v?Number(v):'';r[n]=v});
+ const need=c.f[0];if(!r[need[0]]&&r[need[0]]!==0||r[need[0]]===''){$('err').textContent='Falta: '+need[1];return}
+ if(k=='calificaciones'&&(r.nota<0||r.nota>10)){$('err').textContent='La calificación va de 0 a 10';return}
+ if(k=='colegiaturas'&&r.pagado>r.monto){$('err').textContent='Lo pagado no puede ser mayor al monto';return}
+ if(k=='horarios'){const x=S.db.horarios.find(h=>h.id!=r.id&&h.dia==r.dia&&h.hora==r.hora&&(h.grupo==r.grupo||(r.maestro&&h.maestro==r.maestro)||(r.salon&&h.salon==r.salon)));if(x){$('err').textContent='Cruce con '+x.grupo+' '+x.materia+' ('+x.maestro+', '+x.salon+') en ese día y hora';return}}
+ if(['comunicados','bienestar','accesos'].includes(k)){r.fecha=r.fecha||today();if(k=='accesos'&&!r.hora)r.hora=new Date().toTimeString().slice(0,5)}
+ if(r.id){const i=S.db[k].findIndex(x=>x.id==r.id);S.db[k][i]=r}else{r.id=uid();S.db[k].push(r)}
+ editing=null;save();render()}
+function ficha(id){const a=S.db.alumnos.find(x=>x.id==id);const n=S.db.calificaciones.filter(x=>x.alumno==id);const prom=n.length?(n.reduce((s,x)=>s+x.nota,0)/n.length).toFixed(1):'-';
+ const col=S.db.colegiaturas.filter(x=>x.alumno==id);const saldo=col.reduce((s,x)=>s+x.monto-x.pagado,0);
+ $('out').innerHTML=`<div class="card"><h2>Expediente: ${esc(a.nombre)}</h2><p>${esc(a.grupo)} · Tutor: ${esc(a.tutor)} ${esc(a.tel)}</p><p>Faltas: <b>${faltas(id)}</b> · Promedio: <b>${prom}</b> · Saldo: <b>${money(saldo)}</b></p><p>${esc(a.expediente)}</p></div>`;scrollTo(0,document.body.scrollHeight)}
+function follow(id){const f=S.db.familias.find(x=>x.id==id);
+ if(f.desc>10&&f.auth!='Sí'){$('out').innerHTML=`<div class="card"><span class="tag y">Requiere autorización</span><p>La familia ${esc(f.familia)} pide ${f.desc}% de descuento, fuera de reglas (máx. 10%). El agente no enviará el mensaje hasta que Dirección autorice.</p><button class="btn w" onclick="autorizar(${id})">Autorizar descuento</button></div>`;return}
+ const m=`Hola, familia ${f.familia}. Gracias por visitarnos. ${f.desc?'Tenemos una propuesta de beneficio del '+f.desc+'%. ':''}¿Les agendamos una segunda visita esta semana?`;
+ $('out').innerHTML=`<div class="card"><h3>Mensaje listo (no se envía solo)</h3><textarea rows="4" id="msg">${esc(m)}</textarea><a class="btn" style="display:inline-block;text-decoration:none" href="https://wa.me/${esc(String(f.tel).replace(/\D/g,''))}?text=${encodeURIComponent(m)}" target="_blank">Abrir en WhatsApp</a></div>`}
+function autorizar(id){const f=S.db.familias.find(x=>x.id==id);f.auth='Sí';save();render();follow(id)}
+// Tutor básico (reglas, sin IA real)
+V.tutor=()=>`<div class="card"><h2>Tutor IA básico</h2><div class="notice">Funciona con reglas dentro del dispositivo: suma/resta/multiplicación de fracciones y ecuaciones simples, y reporta tu promedio. No es un modelo de IA real todavía.</div><div class="chat">${S.tutor.map(m=>`<div class="b ${m[0]}">${esc(m[1])}</div>`).join('')||'<div class="b a">Escribe un ejercicio, por ejemplo: 3/4 + 1/2  o  2x+3=11</div>'}</div><input id="tq" placeholder="Tu pregunta" onkeydown="if(event.key=='Enter')ask()"><button class="btn" onclick="ask()">Enviar</button></div>`;
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+function frac(s){const m=s.match(/(-?\d+)\s*\/\s*(\d+)/);return m?[+m[1],+m[2]]:null}
+function tutorAns(q){q=q.replace(/\s/g,'');
+ let m=q.match(/^(-?\d+)\/(\d+)([+\-*x×])(-?\d+)\/(\d+)$/);
+ if(m){let[a,b,op,c,d]=[+m[1],+m[2],m[3],+m[4],+m[5]];let n,dd;if(op=='+'){n=a*d+c*b;dd=b*d}else if(op=='-'){n=a*d-c*b;dd=b*d}else{n=a*c;dd=b*d}const g=gcd(n,dd)||1;
+  return `Paso 1: ${op=='*'||op=='x'||op=='×'?'multiplica numeradores y denominadores':'busca denominador común ('+b*d+')'}.\nPaso 2: resultado ${n}/${dd}.\nPaso 3: simplifica: ${n/g}/${dd/g}${(n/g)/(dd/g)>1?' = '+((n/g)/(dd/g)).toFixed(2):''}. Intenta ahora otro ejercicio.`}
+ m=q.match(/^(-?\d*)x([+\-]\d+)?=(-?\d+)$/);
+ if(m){const a=m[1]===''?1:m[1]=='-'?-1:+m[1];const b=+(m[2]||0);const c=+m[3];return `Despeja x: ${a}x = ${c} ${b>=0?'-':'+'} ${Math.abs(b)} = ${c-b}.\nx = ${c-b}/${a} = ${((c-b)/a).toFixed(2).replace(/\.00$/,'')}.`}
+ if(/promedio|calificaci/i.test(q)){const al=S.db.alumnos[0];return al?'Ejemplo con '+al.nombre+': '+(S.db.calificaciones.filter(x=>x.alumno==al.id).map(x=>x.materia+' '+x.nota).join(', ')||'sin calificaciones'):'Sin alumnos aún.'}
+ return 'Todavía no sé resolver eso. Prueba: 3/4+1/2, 2/3*3/5 o 2x+3=11.'}
+function ask(){const q=$('tq').value.trim();if(!q)return;S.tutor.push(['u',q],['a',tutorAns(q)]);save();render()}
+// Consejo de datos
+V.consejo=()=>`<div class="card"><h2>Consejo de datos</h2><div class="notice">Responde preguntas sobre los datos guardados aquí con reglas simples (no es un modelo de IA real). Prueba: "quién debe", "alumnos con faltas", "promedio por grupo", "cuántos alumnos", "familias sin inscribir".</div>
+<div class="chat">${S.chat.map(m=>`<div class="b ${m[0]}">${esc(m[1])}</div>`).join('')}</div><input id="cq" placeholder="Pregunta de Dirección" onkeydown="if(event.key=='Enter')cons()"><button class="btn" onclick="cons()">Preguntar</button></div>`;
+function consAns(q){q=q.toLowerCase();const d=S.db;
+ if(/deb|moros|saldo|cobr/.test(q)){const r=d.colegiaturas.filter(c=>c.monto>c.pagado);return r.length?'Con saldo pendiente:\n'+r.map(c=>`- ${alumno(c.alumno)}: ${money(c.monto-c.pagado)} (${c.concepto})`).join('\n')+'\nTotal: '+money(r.reduce((s,c)=>s+c.monto-c.pagado,0)):'Nadie debe.'}
+ if(/falt|asisten/.test(q)){const r=d.alumnos.map(a=>[a,faltas(a.id)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);return r.length?r.map(x=>`- ${x[0].nombre}: ${x[1]} faltas`).join('\n'):'No hay faltas registradas.'}
+ if(/promedio|calific/.test(q)){const g={};d.calificaciones.forEach(c=>{const a=d.alumnos.find(x=>x.id==c.alumno);if(!a)return;(g[a.grupo]=g[a.grupo]||[]).push(c.nota)});const k=Object.keys(g);return k.length?k.map(x=>`- ${x}: ${(g[x].reduce((s,v)=>s+v,0)/g[x].length).toFixed(1)}`).join('\n'):'Sin calificaciones.'}
+ if(/cu[aá]ntos|alumnos/.test(q)){const g={};d.alumnos.forEach(a=>g[a.grupo]=(g[a.grupo]||0)+1);return `${d.alumnos.length} alumnos.\n`+Object.keys(g).map(x=>`- ${x}: ${g[x]}`).join('\n')}
+ if(/familia|inscri|interes/.test(q)){const r=d.familias.filter(f=>!['Inscrita','Perdida'].includes(f.estado));return r.length?r.map(f=>`- ${f.familia}: ${f.estado}${f.desc?' (pide '+f.desc+'%)':''}`).join('\n'):'No hay familias en seguimiento.'}
+ if(/reinscrip/.test(q))return 'No tengo datos de reinscripción por ciclo. Para analizar por qué bajó, hace falta registrar inscripciones por año; hoy solo veo: colegiaturas con saldo y faltas. Pregunta "quién debe" o "alumnos con faltas".';
+ return 'No entendí. Prueba: quién debe, alumnos con faltas, promedio por grupo, cuántos alumnos, familias sin inscribir.'}
+function cons(){const q=$('cq').value.trim();if(!q)return;S.chat.push(['u',q],['a',consAns(q)]);save();render()}
+// Agentes con permisos
+V.agentes=()=>{const T=S.db.tareas;return `<div class="card"><h2>Agentes con permisos</h2><div class="notice">Delegas una tarea y el agente propone; nada se confirma sin tu aprobación. Hoy: suplencias (busca en Personal a alguien libre en ese día y hora según Horarios).</div>
+<div class="row2"><div><label>Grupo a cubrir</label><input id="sg" placeholder="3°B Primaria"></div><div><label>Día</label><select id="sd">${['Lunes','Martes','Miércoles','Jueves','Viernes'].map(x=>`<option>${x}</option>`).join('')}</select></div><div><label>Hora</label><input id="sh" placeholder="08:00"></div></div><button class="btn" onclick="suplencia()">Encargar suplencia</button><div id="err" class="mut" style="color:#b91c1c"></div></div>
+${T.map(t=>`<div class="card"><h3>Suplencia ${esc(t.grupo)} · ${t.dia} ${esc(t.hora)} <span class="tag ${t.estado=='Aprobada'?'':'y'}">${t.estado}</span></h3><p>${t.prop?'Propuesta: <b>'+esc(t.prop)+'</b>':'No hay personal libre registrado.'}</p>${t.estado=='Propuesta'?`<button class="btn" onclick="aprobar(${t.id})">Aprobar</button><button class="btn r" onclick="rechazar(${t.id})">Rechazar</button>`:''}</div>`).join('')}`};
+function suplencia(){const g=$('sg').value.trim(),d=$('sd').value,h=$('sh').value.trim();if(!g||!h){$('err').textContent='Falta grupo u hora';return}
+ const ocup=S.db.horarios.filter(x=>x.dia==d&&x.hora==h).map(x=>x.maestro);const ya=S.db.tareas.filter(t=>t.dia==d&&t.hora==h&&t.estado=='Aprobada').map(t=>t.prop);
+ const libre=S.db.personal.find(p=>!ocup.includes(p.nombre)&&!ya.includes(p.nombre)&&/maestr|docen|profe/i.test(p.puesto));
+ S.db.tareas.push({id:uid(),grupo:g,dia:d,hora:h,prop:libre?libre.nombre:'',estado:libre?'Propuesta':'Sin candidato'});save();render()}
+function aprobar(id){S.db.tareas.find(t=>t.id==id).estado='Aprobada';save();render()}
+function rechazar(id){S.db.tareas.find(t=>t.id==id).estado='Rechazada';save();render()}
+V.equipo=()=>`<div class="card"><h2>Equipo de desarrollo (6 agentes)</h2><div class="notice">Estos 6 roles son el plan para construir la versión con servidor. Aquí solo se describen; no ejecutan código.</div><table>${[['Supervisor','Recibe el objetivo y reparte el trabajo'],['Planificación y arquitectura','Divide en tareas y propone estructura'],['Generación y edición de código','Escribe frontend, backend y base de datos'],['Ejecución y pruebas','Corre pruebas y corrige en ciclo'],['Uso de herramientas y APIs','Lee documentación y llama APIs'],['Revisión y documentación','Busca fallos y documenta']].map((a,i)=>`<tr><td>${i+1}</td><td><b>${a[0]}</b><br><span class="mut">${a[1]}</span></td></tr>`).join('')}</table></div>`;
+V.cerebro=()=>{const P=[['Core','La base completa del colegio','Inventario, Memory (expedientes y documentos), Académico (ClassGuru), Finanzas (cobranza e inteligencia financiera), Retención (Engage), Biblioteca','6 módulos'],
+['Plus','Todo Core. Y a crecer','Suma Crecimiento (Grow: admisiones con IA y chatbot que atiende), Admisiones (proceso formal), Extraescolares, Accesos con QR','10 módulos'],
+['360','Todo Plus. Y toda la institución','Suma Espacios, Horarios con IA, Pulse (personal y RH), Sense (socioemocional, sin diagnosticar), Prisma básico (un tutor por alumno)','15 módulos'],
+['Autonomous','Todo 360. Y Cerebro trabaja por ti','Suma Oráculo (consejo de IA del director), Cerebro Team (agentes con puesto y tus permisos), Studio (marketing), Cerebro Apps (apps a la medida), Prisma completo. Atlas, el libro vivo con Editorial Educare, viene próximamente','15 módulos']];
+ return `<div class="card"><h2>Sube de nivel con Cerebro</h2><p>Educ-IA Instinct es gratis y es tu puerta de entrada: corre solo en este dispositivo, sin servidor, para conocer el modelo. <b>Cerebro</b> es la plataforma completa de Educare: los mismos módulos con los datos reales de todo el colegio, en la nube, con WhatsApp, app iOS/Android, tableta, web y notificaciones.</p>
+ <h3>En todos los paquetes Cerebro, sin costo extra</h3><p class="mut">Usuarios, roles y permisos · control de accesos · seguridad (datos cifrados; no se usan para entrenar modelos de terceros; la IA propone y una persona autoriza) · expediente de cada familia · histórico de ciclos · credenciales · migración e implementación a la medida (unas 2 semanas, con mínima carga para el colegio) · responsable humano asignado · Cerebro Revenue incluido.</p></div>
+ <div class="card wrap"><h3>Los 4 paquetes (acumulativos)</h3><table><tr><th>Paquete</th><th>Qué es</th><th>Módulos</th></tr>${P.map(p=>`<tr><td><b>${p[0]}</b><br><span class="tag">${p[3]}</span></td><td>${p[1]}</td><td>${p[2]}</td></tr>`).join('')}</table>
+ <p class="mut">Se contrata por paquete, por módulo o a la medida. Los pagos que ya usas (ventanilla, transferencia, terminal) siguen igual: solo se suman canales. Precios: por cotización, según el colegio.</p></div>
+ <div class="card"><h3>¿Lo vemos en tu colegio?</h3><p>Pide una demostración sin costo y una cotización a la medida de tu colegio.</p><a class="btn" style="display:inline-block;text-decoration:none" href="https://wa.me/525537317889?text=${encodeURIComponent('Hola Marco, vi Educ-IA y me interesa conocer Cerebro para mi colegio. ¿Me agendamos una demostración?')}" target="_blank">Pedir demo de Cerebro por WhatsApp</a></div>`};
+V.ajustes=()=>`<div class="card"><h2>Ajustes y respaldo</h2><p class="mut">Los datos viven solo en este navegador. Si borras datos del navegador, se pierden. Exporta un respaldo seguido.</p><button class="btn" onclick="exp()">Exportar respaldo</button><textarea id="bk" rows="5" placeholder="Pega aquí un respaldo para importar"></textarea><button class="btn o" onclick="imp()">Importar</button><button class="btn o" onclick="demo()">Cargar datos de ejemplo</button><button class="btn r" onclick="reset(this)">Borrar todo</button><div id="out2" class="mut"></div></div>`;
+function exp(){$('bk').value=JSON.stringify(S);$('bk').select();$('out2').textContent='Copia este texto y guárdalo (por ejemplo, envíatelo por WhatsApp).'}
+function imp(){try{const o=JSON.parse($('bk').value);if(!o.db)throw 0;S=o;save();render()}catch(e){$('out2').textContent='Respaldo inválido'}}
+function reset(b){if(b.dataset.s!='1'){b.dataset.s='1';b.textContent='¿Seguro? Se borra todo';return}localStorage.removeItem(KEY);load();render()}
+function demo(){const d=S.db;if(d.alumnos.length)return;const A=[['Ximena Flores Díaz','3°B Primaria'],['Diego Hernández Martínez','3°B Primaria'],['Sofía Ramírez','1°A Secundaria']];
+ A.forEach(a=>d.alumnos.push({id:uid(),nombre:a[0],grupo:a[1],tutor:'Tutor de '+a[0].split(' ')[0],tel:'5500000000',expediente:'Dato ficticio'}));
+ d.calificaciones.push({id:uid(),alumno:1,materia:'Matemáticas',nota:9},{id:uid(),alumno:2,materia:'Matemáticas',nota:6},{id:uid(),alumno:3,materia:'Español',nota:8});
+ d.colegiaturas.push({id:uid(),alumno:1,concepto:'Dic 2026',monto:3000,pagado:3000},{id:uid(),alumno:2,concepto:'Dic 2026',monto:3000,pagado:1000});
+ d.familias.push({id:uid(),familia:'Ruiz',tel:'5511111111',estado:'Visitó',desc:0,auth:'No'},{id:uid(),familia:'Soto',tel:'5522222222',estado:'Contactada',desc:15,auth:'No'});
+ d.personal.push({id:uid(),nombre:'Mtra. Lupe',puesto:'Maestra',tel:'5533333333',evidencia:''},{id:uid(),nombre:'Mtro. Carlos',puesto:'Maestro',tel:'5544444444',evidencia:''});
+ d.horarios.push({id:uid(),grupo:'3°B Primaria',dia:'Lunes',hora:'08:00',materia:'Matemáticas',maestro:'Mtro. Carlos',salon:'A1'});
+ save();render()}
+load();render();
+</script></body></html>
